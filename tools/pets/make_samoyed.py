@@ -1,7 +1,8 @@
 """Builds the Samoyed sprites from the CC0 Akita sprites (both spitz breeds: erect ears, tail over the back).
 
 Per frame: the coat becomes warm white; the tail is redrawn as a large curl over the back (lower and
-shorter when the dog sits or lies, judged per frame from how high the tail root is); cheek fur and a small bib round the face; and the ears, which would
+shorter when the dog sits, judged per frame from how high the tail root is; lying frames keep the
+Akita's flat tail and resting head); cheek fur and a small bib round the face; and the ears, which would
 vanish on a white head, grow a pixel at the tip and get a pale pink inside. Everything is placed relative
 to the eye (or the nose when the eyes are closed) and the frame's bounds.
 Usage: python tools/pets/make_samoyed.py <Akita pack directory> <output directory>
@@ -19,6 +20,9 @@ EAR_INNER = (212, 170, 160)
 # The tail curls over the back only when its root is at least this high above the ground (standing);
 # sitting, scratching and lying frames (2-7 px) get a short low tail instead.
 CURL_MIN_HEIGHT = 9
+# Frames at most this tall are lying down (standing and sitting frames are 13-16 px). The head rests on the
+# ground there, so cheek fur, the bib, longer ear tips and the redrawn tail would hang below it or stick up.
+LYING_MAX_HEIGHT = 10
 
 
 def opaque(px, x, y):
@@ -65,6 +69,15 @@ def samoyed_frame(src, animation):
     if box is None:
         return out
     left, top, right, bottom = box
+    lying = bottom - top <= LYING_MAX_HEIGHT
+    if lying:
+        # keep the Akita's resting pose and flat tail; only the ears get their pale pink inside
+        if eye:
+            ex, ey = eye
+            for (x, y), colour in ear_pixels(px, ex, ey).items():
+                if colour == EAR_INNER:
+                    opx[x, y] = colour + (255,)
+        return out
     draw = ImageDraw.Draw(out)
     if eye:
         ex, ey = eye
@@ -72,9 +85,8 @@ def samoyed_frame(src, animation):
         draw.polygon([(ex - 3, ey - 2), (ex - 5, ey + 1), (ex - 6, ey + 2),
                       (ex - 4, ey + 2), (ex - 5, ey + 3), (ex - 2, ey + 3)], fill=LIGHT + (255,))
         draw.line([(ex - 4, ey + 3), (ex - 2, ey + 4), (ex, ey + 4)], fill=CREAM + (255,))
-        if animation not in ('lying-down', 'sleeping'):
-            draw.polygon([(ex, ey + 2), (ex + 2, ey + 2), (ex + 2, ey + 4),
-                          (ex + 1, ey + 4), (ex + 1, ey + 5), (ex - 1, ey + 6)], fill=LIGHT + (255,))
+        draw.polygon([(ex, ey + 2), (ex + 2, ey + 2), (ex + 2, ey + 4),
+                      (ex + 1, ey + 4), (ex + 1, ey + 5), (ex - 1, ey + 6)], fill=LIGHT + (255,))
         for (x, y), colour in ear_pixels(px, ex, ey).items():
             opx[x, y] = colour + (255,)
         opx[ex - 2, ey - 2] = EAR_INNER + (255,)
@@ -89,6 +101,11 @@ def samoyed_frame(src, animation):
                       (left + 6, tail_y), (left + 6, tail_y + 1), (left + 4, tail_y), (left + 2, tail_y),
                       (left + 1, tail_y + 3)], fill=LIGHT + (255,))
         draw.line([(left + 2, tail_y + 1), (left + 3, tail_y + 1)], fill=CREAM + (255,))
+    # nothing added may hang below the dog's own feet
+    for y in range(bottom, FRAME):
+        for x in range(FRAME):
+            if opx[x, y][3] and not opaque(px, x, y):
+                opx[x, y] = (0, 0, 0, 0)
     return out
 
 
