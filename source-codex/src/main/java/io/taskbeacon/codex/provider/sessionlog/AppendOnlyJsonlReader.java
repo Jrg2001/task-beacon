@@ -7,12 +7,15 @@ import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Clock;
 import java.util.*;
+import java.util.function.Function;
 
 public final class AppendOnlyJsonlReader {
     private final long maxReadBytes;
     private final long initialTailBytes;
     private final Clock clock;
     private final Map<Path, FileCursor> cursors = new HashMap<>();
+    /** Where the first complete line of the initial tail read begins; everything before it was skipped. */
+    private final Map<Path, Long> tailStarts = new HashMap<>();
 
     public AppendOnlyJsonlReader(long maxReadBytes, long initialTailBytes, Clock clock) {
         if (maxReadBytes <= 0 || initialTailBytes <= 0) throw new IllegalArgumentException("read limits must be positive");
@@ -50,9 +53,11 @@ public final class AppendOnlyJsonlReader {
         if ((cursor == null || replaced || truncated) && offset > 0) {
             int newline = indexOf(bytes, (byte) '\n', 0);
             if (newline < 0) {
+                tailStarts.put(path, offset + count);
                 cursors.put(path, new FileCursor(path, offset + count, identity, new byte[0], clock.instant()));
                 return List.of();
             }
+            tailStarts.put(path, offset + newline + 1);
             bytes = Arrays.copyOfRange(bytes, newline + 1, bytes.length);
         }
         byte[] combined = new byte[partial.length + bytes.length];
@@ -73,6 +78,43 @@ public final class AppendOnlyJsonlReader {
     }
 
     public synchronized FileCursor cursor(Path path) { return cursors.get(path.toAbsolutePath().normalize()); }
+
+    /**
+     * Searches the part of the file that the initial tail read skipped, from the newest line to the oldest, and
+     * returns the first match. Used when TaskBeacon starts in the middle of a turn longer than the tail.
+     */
+    public synchronized <T> Optional<T> findBeforeTail(Path input, Function<String, Optional<T>> match)
+            throws IOException {
+        Path path = input.toAbsolutePath().normalize();
+        long position = tailStarts.getOrDefault(path, 0L);
+        byte[] carry = new byte[0]; // the end of a line whose beginning lies in an earlier block
+        try (RandomAccessFile file = new RandomAccessFile(path.toFile(), "r")) {
+            while (position > 0) {
+                int count = (int) Math.min(maxReadBytes, position);
+                position -= count;
+                byte[] block = new byte[count + carry.length];
+                file.seek(position);
+                file.readFully(block, 0, count);
+                System.arraycopy(carry, 0, block, count, carry.length);
+                int lineEnd = block.length;
+                for (int index = count - 1; index >= 0; index--) {
+                    if (block[index] != '\n') continue;
+                    Optional<T> found = matchLine(block, index + 1, lineEnd, match);
+                    if (found.isPresent()) return found;
+                    lineEnd = index;
+                }
+                if (position == 0) return matchLine(block, 0, lineEnd, match);
+                carry = Arrays.copyOfRange(block, 0, lineEnd);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static <T> Optional<T> matchLine(byte[] bytes, int start, int end, Function<String, Optional<T>> match) {
+        if (end > start && bytes[end - 1] == '\r') end--;
+        return end > start ? match.apply(new String(bytes, start, end - start, StandardCharsets.UTF_8))
+                : Optional.empty();
+    }
     public synchronized void forget(Path path) { cursors.remove(path.toAbsolutePath().normalize()); }
     private static int indexOf(byte[] bytes, byte value, int start) {
         for (int i = start; i < bytes.length; i++) if (bytes[i] == value) return i;

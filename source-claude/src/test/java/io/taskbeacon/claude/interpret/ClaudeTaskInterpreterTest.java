@@ -149,4 +149,26 @@ class ClaudeTaskInterpreterTest {
         return new ClaudeRawSignal(type, now.plusSeconds(seconds), "s1", null,
                 "C:/work/demo", tool, ObservationMode.SESSION_LOG, EvidenceQuality.STRONG);
     }
+
+    @Test void newPromptStartsItsOwnRunWhenThePreviousTurnNeverGotAnEndMarker() {
+        ClaudeTaskInterpreter interpreter = new ClaudeTaskInterpreter();
+        DefaultTaskRegistry registry = new DefaultTaskRegistry(new DefaultTaskStateReducer(),
+                Clock.fixed(now.plusSeconds(700), ZoneOffset.UTC), Duration.ofHours(1));
+        interpreter.interpret(signal("user_prompt", "", 0)).forEach(registry::accept);
+        interpreter.interpret(signal("user_prompt", "", 600)).forEach(registry::accept);
+
+        assertEquals(1, registry.activeTasks().size());
+        TaskState current = registry.activeTasks().getFirst();
+        assertEquals("session:s1:run:2", current.key().taskId());
+        assertEquals(now.plusSeconds(600), current.startedAt());
+        assertEquals(Lifecycle.CANCELLED,
+                registry.get(new TaskKey("claude", "session:s1:run:1")).orElseThrow().lifecycle());
+    }
+
+    @Test void secondEndMarkerOfAFinishedTurnIsIgnored() {
+        ClaudeTaskInterpreter interpreter = new ClaudeTaskInterpreter();
+        interpreter.interpret(signal("user_prompt", "", 0));
+        assertEquals(1, interpreter.interpret(signal("turn_completed", "", 5)).size());
+        assertTrue(interpreter.interpret(signal("turn_completed", "", 6)).isEmpty());
+    }
 }

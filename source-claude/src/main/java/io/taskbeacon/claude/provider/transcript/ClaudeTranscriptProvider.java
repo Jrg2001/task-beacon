@@ -78,6 +78,7 @@ public final class ClaudeTranscriptProvider implements AutoCloseable {
                 if (bootstrap != null && cursor != null && cursor.offset() >= Files.size(path)) {
                     initialized.add(path);
                     bootstrapSignals.remove(path);
+                    recoverTurnStart(path, hint, bootstrap);
                     bootstrap.forEach(sink);
                 }
                 if (!initialized.contains(path)) continue;
@@ -87,6 +88,29 @@ public final class ClaudeTranscriptProvider implements AutoCloseable {
         } catch (IOException | RuntimeException error) {
             health = new ProviderHealth(HealthLevel.DEGRADED, "Transcript scan failed", clock.instant());
         }
+    }
+
+    /**
+     * The initial read covers only the end of the transcript. When it holds activity but no turn start or end,
+     * TaskBeacon joined a long turn midway: find its prompt so the task counts from there, not from the tail.
+     */
+    private void recoverTurnStart(Path path, String hint, java.util.List<ClaudeRawSignal> bootstrap)
+            throws IOException {
+        if (bootstrap.isEmpty() || bootstrap.stream().anyMatch(ClaudeTranscriptProvider::isTurnBoundary)) return;
+        reader.findBeforeTail(path, line -> parser.parse(line, hint, clock.instant()).stream()
+                        .filter(ClaudeTranscriptProvider::isTurnBoundary).findFirst())
+                .filter(signal -> signal.signalType().equals("user_prompt"))
+                .ifPresent(prompt -> {
+                    bootstrap.addFirst(prompt);
+                    if (prompt.agentId() == null || prompt.agentId().isBlank()) openTurn.add(path);
+                });
+    }
+
+    private static boolean isTurnBoundary(ClaudeRawSignal signal) {
+        return switch (signal.signalType()) {
+            case "user_prompt", "turn_completed", "turn_cancelled" -> true;
+            default -> false;
+        };
     }
 
     private void observe(Path path, ClaudeRawSignal signal) {

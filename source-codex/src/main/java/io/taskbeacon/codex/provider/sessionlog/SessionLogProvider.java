@@ -87,6 +87,7 @@ public final class SessionLogProvider implements CodexSignalProvider {
                 if (bootstrap != null && cursor != null && cursor.offset() >= Files.size(path)) {
                     initialized.add(path);
                     bootstrapSignals.remove(path);
+                    recoverTurnStart(path, hint, bootstrap);
                     bootstrap.forEach(sink);
                 }
                 if (!initialized.contains(path)) continue;
@@ -96,6 +97,31 @@ public final class SessionLogProvider implements CodexSignalProvider {
         } catch (IOException | RuntimeException error) {
             health = new ProviderHealth(HealthLevel.DEGRADED, "Session log scan failed", clock.instant());
         }
+    }
+
+    /**
+     * The initial read covers only the end of the log. When it holds activity but no turn start or end,
+     * TaskBeacon joined a long turn midway: find its start so the task counts from there, not from the tail.
+     */
+    private void recoverTurnStart(Path path, String hint, java.util.List<CodexRawSignal> bootstrap)
+            throws IOException {
+        if (bootstrap.isEmpty() || bootstrap.stream().anyMatch(SessionLogProvider::isTurnBoundary)) return;
+        reader.findBeforeTail(path, line -> parser.parse(line, hint, clock.instant())
+                        .filter(SessionLogProvider::isTurnBoundary))
+                .filter(signal -> signal.signalType().equals("turn_started"))
+                .ifPresent(started -> {
+                    String workspace = workspaces.getOrDefault(path, "");
+                    bootstrap.addFirst(started.workspace() == null || started.workspace().isBlank()
+                            ? started.withWorkspace(workspace) : started);
+                    openTurn.add(path);
+                });
+    }
+
+    private static boolean isTurnBoundary(CodexRawSignal signal) {
+        return switch (signal.signalType()) {
+            case "turn_started", "turn_completed", "turn_cancelled", "turn_failed" -> true;
+            default -> false;
+        };
     }
 
     private void ensureSessionMetaKnown(Path path) {

@@ -134,4 +134,54 @@ class ClaudeTranscriptProviderTest {
             provider.close();
         }
     }
+
+    private static final String PROMPT = """
+            {"type":"user","sessionId":"s9","cwd":"C:/work","timestamp":"2026-09-10T00:00:00Z","message":{"content":"go"}}
+            """;
+    private static final String TURN_END = """
+            {"type":"system","subtype":"turn_duration","sessionId":"s9","timestamp":"2026-09-10T00:00:01Z"}
+            """;
+
+    /** Transcript whose end (much longer than the initial tail) holds only tool activity, plus a compaction. */
+    private static String longActivity() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < 200; i++) {
+            text.append("{\"type\":\"assistant\",\"sessionId\":\"s9\",\"timestamp\":\"2026-09-10T00:%02d:%02dZ\","
+                    .formatted(10 + i / 60, i % 60))
+                    .append("\"message\":{\"content\":[{\"type\":\"thinking\",\"thinking\":\"\u601d\u8003\"}]}}\n");
+            if (i == 190) text.append("{\"type\":\"user\",\"isCompactSummary\":true,\"sessionId\":\"s9\","
+                    + "\"timestamp\":\"2026-09-10T00:13:10Z\",\"message\":{\"content\":\"summary\"}}\n");
+        }
+        return text.toString();
+    }
+
+    private List<io.taskbeacon.claude.signal.ClaudeRawSignal> firstScan(String content, int readBytes, int tailBytes)
+            throws Exception {
+        Instant now = Instant.parse("2026-09-10T00:13:30Z");
+        Path file = Files.createDirectories(projects.resolve("long")).resolve("s9.jsonl");
+        Files.writeString(file, content);
+        Files.setLastModifiedTime(file, FileTime.from(now));
+        ClaudeSourceConfig config = new ClaudeSourceConfig(projects, readBytes, tailBytes,
+                Duration.ofMillis(10), Duration.ofHours(1), Duration.ofSeconds(15), Duration.ofMinutes(30));
+        List<io.taskbeacon.claude.signal.ClaudeRawSignal> signals = new java.util.ArrayList<>();
+        try (ClaudeTranscriptProvider provider = new ClaudeTranscriptProvider(config,
+                Clock.fixed(now, ZoneOffset.UTC), new ObjectMapper())) {
+            for (int i = 0; i < 40; i++) provider.scanOnce(signals::add);
+        }
+        return signals;
+    }
+
+    @Test void startingInTheMiddleOfALongTurnFindsItsPromptBeforeTheTail() throws Exception {
+        for (int readBytes : new int[] {97, 512, 64 * 1024}) { // lines split across reads, and all in one read
+            var signals = firstScan(TURN_END + PROMPT + longActivity(), readBytes, 2048);
+            assertEquals("user_prompt", signals.getFirst().signalType(), "read size " + readBytes);
+            assertEquals(Instant.parse("2026-09-10T00:00:00Z"), signals.getFirst().observedAt());
+            assertEquals(1, types(signals).stream().filter("user_prompt"::equals).count());
+            assertFalse(types(signals).contains("session_quiet"), "an open turn is not quiet after 15 seconds");
+        }
+    }
+
+    @Test void activityAfterAFinishedTurnDoesNotReviveThatTurnsPrompt() throws Exception {
+        assertFalse(types(firstScan(PROMPT + TURN_END + longActivity(), 512, 2048)).contains("user_prompt"));
+    }
 }

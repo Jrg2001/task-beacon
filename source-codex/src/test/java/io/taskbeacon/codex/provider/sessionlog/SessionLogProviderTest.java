@@ -164,4 +164,29 @@ class SessionLogProviderTest {
             provider.close();
         }
     }
+
+    @Test void startingInTheMiddleOfALongTurnFindsItsStartBeforeTheTail() throws Exception {
+        Instant now = Instant.parse("2026-09-10T00:20:00Z");
+        StringBuilder text = new StringBuilder(
+                "{\"timestamp\":\"2026-09-10T00:00:00Z\",\"type\":\"session_meta\",\"payload\":{\"id\":\"s-long\",\"cwd\":\"/work\"}}\n"
+                + "{\"timestamp\":\"2026-09-10T00:00:10Z\",\"type\":\"event_msg\",\"payload\":{\"type\":\"task_started\",\"turn_id\":\"t1\"}}\n");
+        for (int i = 0; i < 200; i++) text.append("{\"timestamp\":\"2026-09-10T00:19:00Z\",\"type\":\"response_item\",")
+                .append("\"payload\":{\"type\":\"reasoning\"}}\n");
+        Path file = sessions.resolve("rollout-long.jsonl");
+        Files.writeString(file, text);
+        Files.setLastModifiedTime(file, FileTime.from(now));
+        CodexSourceConfig config = new CodexSourceConfig(sessions, 512, 2048,
+                Duration.ofMillis(10), Duration.ofHours(1), Duration.ofSeconds(15));
+        java.util.List<io.taskbeacon.codex.signal.CodexRawSignal> signals = new ArrayList<>();
+        SessionLogProvider provider = new SessionLogProvider(config, Clock.fixed(now, ZoneOffset.UTC), new ObjectMapper());
+        try {
+            for (int i = 0; i < 10; i++) provider.scanOnce(signals::add);
+        } finally {
+            provider.close();
+        }
+        assertEquals("turn_started", signals.getFirst().signalType());
+        assertEquals(Instant.parse("2026-09-10T00:00:10Z"), signals.getFirst().observedAt());
+        assertEquals("/work", signals.getFirst().workspace());
+        assertTrue(signals.stream().noneMatch(signal -> signal.signalType().equals("session_quiet")));
+    }
 }

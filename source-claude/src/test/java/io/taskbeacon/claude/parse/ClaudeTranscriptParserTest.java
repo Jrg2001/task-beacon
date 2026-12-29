@@ -95,4 +95,18 @@ class ClaudeTranscriptParserTest {
         assertTrue(parser.parse("{broken", "s1", fallback).isEmpty());
         assertTrue(parser.parse("{\"type\":\"file-history-snapshot\"}", "s1", fallback).isEmpty());
     }
+
+    @Test void vsCodeTurnsEndWithTheFinalReplyBecauseTheyHaveNoTurnDuration() {
+        String line = """
+                {"type":"assistant","sessionId":"s2","entrypoint":"%s","message":{"stop_reason":"%s","content":[{"type":"%s"}]}}
+                """;
+        assertEquals("turn_completed", type(line.formatted("claude-vscode", "end_turn", "text")));
+        assertEquals("reasoning", type(line.formatted("claude-vscode", "end_turn", "thinking")));
+        assertEquals("assistant_message", type(line.formatted("claude-vscode", "tool_use", "text")));
+        assertEquals("assistant_message", type(line.formatted("cli", "end_turn", "text")));
+    }
+
+    private String type(String line) {
+        return parser.parse(line, "hint", fallback).getFirst().signalType();
+    }
 }

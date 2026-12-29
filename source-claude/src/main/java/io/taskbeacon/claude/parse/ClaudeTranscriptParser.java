@@ -52,13 +52,16 @@ public final class ClaudeTranscriptParser {
             if (!outer.equals("assistant")) return List.of();
             JsonNode content = root.path("message").path("content");
             if (!content.isArray()) return List.of();
+            boolean endsTurn = agent == null && ENTRYPOINTS_WITHOUT_TURN_DURATION.contains(text(root, "entrypoint", ""))
+                    && FINAL_STOP_REASONS.contains(text(root.path("message"), "stop_reason", ""));
             List<ClaudeRawSignal> signals = new ArrayList<>();
             for (JsonNode block : content) {
                 String blockType = text(block, "type", "");
                 if (blockType.equals("thinking")) signals.add(signal("reasoning", at, session, agent, workspace, ""));
                 else if (blockType.equals("tool_use")) signals.add(signal("tool_started", at, session, agent,
                         workspace, text(block, "name", "")));
-                else if (blockType.equals("text")) signals.add(signal("assistant_message", at, session, agent, workspace, ""));
+                else if (blockType.equals("text")) signals.add(signal(endsTurn ? "turn_completed" : "assistant_message",
+                        at, session, agent, workspace, ""));
             }
             return List.copyOf(signals);
         } catch (JsonProcessingException ignored) {
@@ -71,6 +74,10 @@ public final class ClaudeTranscriptParser {
         return new ClaudeRawSignal(type, at, session, agent, workspace, tool,
                 ObservationMode.SESSION_LOG, EvidenceQuality.STRONG);
     }
+
+    /** The VS Code extension writes no turn_duration record; there the turn ends with the final reply. */
+    private static final Set<String> ENTRYPOINTS_WITHOUT_TURN_DURATION = Set.of("claude-vscode");
+    private static final Set<String> FINAL_STOP_REASONS = Set.of("end_turn", "stop_sequence");
 
     /** Slash commands such as /model and `!` shell commands run locally and never produce a turn_duration. */
     private static boolean isLocalCommand(String text) {

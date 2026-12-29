@@ -13,6 +13,8 @@ public final class ClaudeTaskInterpreter {
     private final Map<String, String> sessionWorkspaces = new HashMap<>();
     /** Tool calls started but not yet answered, per task; parallel calls each count. */
     private final Map<TaskKey, Integer> pendingTools = new HashMap<>();
+    /** Sessions with activity outside any known turn, tracked under the session's own key. */
+    private final Set<String> activityOutsideTurn = new HashSet<>();
     private record RunCursor(int generation, boolean active) { }
 
     public synchronized List<TaskEvent> interpret(ClaudeRawSignal signal) {
@@ -32,7 +34,14 @@ public final class ClaudeTaskInterpreter {
         String agentRun = subagent ? signal.sessionId() + ":" + signal.agentId() : "";
         boolean startsSubagent = subagent && !terminal
                 && !signal.signalType().equals("session_quiet") && activeAgents.add(agentRun);
-        if (starts && signal.agentId() == null && !cursor.active()) {
+        if (terminal && !subagent && !cursor.active() && !activityOutsideTurn.remove(signal.sessionId())) {
+            return List.of(); // nothing is open: a second end marker for a turn that already ended
+        }
+        List<TaskEvent> events = new ArrayList<>();
+        if (starts && !subagent) {
+            // Claude Code times every prompt as a new turn. One still open here never got an end marker (Esc before
+            // the first reply, an API error, a killed terminal), so close it instead of adding to its time.
+            if (cursor.active()) events.add(abandonedRun(signal, cursor.generation(), workspace));
             cursor = new RunCursor(cursor.generation() + 1, true);
             runs.put(signal.sessionId(), cursor);
         }
@@ -41,6 +50,9 @@ public final class ClaudeTaskInterpreter {
                 ? new TaskKey("claude", "session:" + signal.sessionId() + ":subagent:" + signal.agentId())
                 : cursor.active() ? new TaskKey("claude", "session:" + signal.sessionId() + ":run:" + cursor.generation())
                 : session;
+        if (key.equals(session) && !terminal && !signal.signalType().equals("session_quiet")) {
+            activityOutsideTurn.add(signal.sessionId());
+        }
         TaskRelation relation = key.equals(session) ? TaskRelation.root(TaskScope.SESSION, session)
                 : subagent
                 ? new TaskRelation(TaskScope.SUBTASK, session, session)
@@ -82,13 +94,22 @@ public final class ClaudeTaskInterpreter {
         if (!type.equals("session_quiet")) {
             data.put("attributes", Map.of(DefaultStallDetector.TOOL_IN_FLIGHT_ATTRIBUTE, pending > 0));
         }
-        TaskEvent event = TaskEvent.of(key, relation, eventType, signal.observedAt(), signal.observationMode(),
-                signal.evidenceQuality(), impact, projectName(workspace), message, data);
+        events.add(TaskEvent.of(key, relation, eventType, signal.observedAt(), signal.observationMode(),
+                signal.evidenceQuality(), impact, projectName(workspace), message, data));
         if (terminal && signal.agentId() == null && cursor.active()) {
             runs.put(signal.sessionId(), new RunCursor(cursor.generation(), false));
         }
         if (terminal && subagent) activeAgents.remove(agentRun);
-        return List.of(event);
+        return List.copyOf(events);
+    }
+
+    private TaskEvent abandonedRun(ClaudeRawSignal prompt, int generation, String workspace) {
+        TaskKey session = new TaskKey("claude", "session:" + prompt.sessionId());
+        TaskKey run = new TaskKey("claude", session.taskId() + ":run:" + generation);
+        pendingTools.remove(run);
+        return TaskEvent.of(run, new TaskRelation(TaskScope.RUN, session, session), EventType.TASK_CANCELLED,
+                prompt.observedAt(), prompt.observationMode(), EvidenceQuality.HEURISTIC, ProgressImpact.MEANINGFUL,
+                projectName(workspace), "", Map.of("sourceDisplayName", "Claude Code"));
     }
 
     private static Activity classifyTool(String name) {
