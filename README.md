@@ -4,11 +4,11 @@ TaskBeacon 是一个 local-first 的桌面任务状态监视器。它把来源�
 
 ## 效果展示
 
-Codex 和 Claude Code 各有一只桌面宠物，宠物的动作实时反映对应工具的任务状态。内置 8 种狗和 6 种猫，右键宠物即可切换：
+Codex 和 Claude Code 各有一只桌面宠物，宠物的动作实时反映对应工具的任务状态。内置 8 种狗和 6 种猫，其中柴犬有赤、黑、白、胡麻四种毛色，右键宠物即可切换：
 
-<p align="center"><img src="docs/images/pets-lineup-v3.gif" alt="内置宠物：8 种狗和 6 种猫" width="100%"></p>
+<p align="center"><img src="docs/images/pets-lineup-v4.gif" alt="内置宠物：8 种狗（柴犬有 4 种毛色）和 6 种猫" width="100%"></p>
 
-以默认的秋田犬为例，不同任务状态下的动作：
+以 Claude Code 默认的柴犬为例，不同任务状态下的动作：
 
 <table>
   <tr>
@@ -71,7 +71,7 @@ Linux/macOS：
 
 ## 内置宠物素材
 
-Codex 和 Claude Code 的宠物可以分别设置：右键宠物，在“内置宠物”里选择 8 种狗或 6 种猫，也可以选择自定义图片。默认 Codex 是边境牧羊犬，Claude Code 是秋田犬。首次启动显示桌面宠物；双击宠物或在右键菜单中可切换为紧凑卡片，选择会被记住。
+Codex 和 Claude Code 的宠物可以分别设置：右键宠物，在“内置宠物”里选择 8 种狗或 6 种猫（柴犬可再选毛色），也可以选择自定义图片。默认 Codex 是边境牧羊犬，Claude Code 是赤柴。首次启动显示桌面宠物；双击宠物或在右键菜单中可切换为紧凑卡片，选择会被记住。
 
 宠物素材来自 Pet Dogs Pack 和 Pet Cats Pack，均为 CC0 许可，可用于商业和非商业项目，原始许可证随素材放在 `ui-desktop/src/main/resources/pets/`。部分宠物在原素材基础上调整了配色或细节，或由同包中的其他品种改绘而来，生成脚本在 `tools/pets/`；README 中的展示动图由 `tools/readme/make_readme_media.py` 生成。
 
@@ -85,7 +85,7 @@ Codex 和 Claude Code 的宠物可以分别设置：右键宠物，在“内置�
 
 ## 打包
 
-三种产物都内置精简后的 Java 运行时（只包含用到的模块，约 60 MB），用户无需另装 Java；程序、快捷方式和托盘都使用秋田犬图标（由 `tools/icons/make_icons.py` 生成）。
+三种产物都内置精简后的 Java 运行时（只包含用到的模块，约 60 MB），用户无需另装 Java；程序、快捷方式和托盘都使用柴犬图标（由 `tools/icons/make_icons.py` 生成）。
 
 | 命令 | 产物 | 说明 |
 |---|---|---|

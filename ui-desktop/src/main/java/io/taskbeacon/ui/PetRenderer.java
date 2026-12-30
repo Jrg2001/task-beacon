@@ -265,8 +265,7 @@ public final class PetRenderer implements StatusRenderer {
         sizeMenu.setDisable(!pet.controller.hasCustomImage());
 
         BundledPetPacks.Pack defaultPack = BundledPetPacks.defaultFor(pet.id);
-        MenuItem resetImageItem = new MenuItem("\u6062\u590d\u9ed8\u8ba4" + defaultPack.chineseLabel()
-                + " / Reset to Default " + defaultPack.label());
+        MenuItem resetImageItem = new MenuItem(defaultPack.fullName("\u6062\u590d\u9ed8\u8ba4", "Reset to Default "));
         resetImageItem.setDisable(defaultPack.id().equals(pet.packId));
         resetImageItem.setOnAction(e -> selectPack(pet, defaultPack));
 
@@ -300,14 +299,29 @@ public final class PetRenderer implements StatusRenderer {
     private Menu packMenu(PetSlot pet, String title, java.util.List<BundledPetPacks.Pack> packs,
                           ToggleGroup group) {
         Menu menu = new Menu(title);
-        for (BundledPetPacks.Pack pack : packs) {
-            RadioMenuItem item = new RadioMenuItem(pack.menuLabel());
-            item.setToggleGroup(group);
-            item.setSelected(pack.id().equals(pet.packId));
-            item.setOnAction(event -> selectPack(pet, pack));
-            menu.getItems().add(item);
-        }
+        BundledPetPacks.byBreed(packs).forEach((breed, colours) -> {
+            if (colours.size() == 1) {
+                menu.getItems().add(packItem(pet, breed, colours.getFirst(), group));
+                return;
+            }
+            // A submenu cannot show the radio mark, so tick the breed when one of its colours is in use.
+            boolean current = colours.stream().anyMatch(pack -> pack.id().equals(pet.packId));
+            Menu colourMenu = new Menu(current ? breed + "  \u2713" : breed);
+            for (BundledPetPacks.Pack pack : colours) {
+                colourMenu.getItems().add(packItem(pet, pack.colour().menuLabel(), pack, group));
+            }
+            menu.getItems().add(colourMenu);
+        });
         return menu;
+    }
+
+    private RadioMenuItem packItem(PetSlot pet, String text, BundledPetPacks.Pack pack, ToggleGroup group) {
+        RadioMenuItem item = new RadioMenuItem(text);
+        item.setMnemonicParsing(false);
+        item.setToggleGroup(group);
+        item.setSelected(pack.id().equals(pet.packId));
+        item.setOnAction(event -> selectPack(pet, pack));
+        return item;
     }
 
     private MenuItem actionItem(PetSlot pet, String label, PetAnimationController.ManualAction action) {

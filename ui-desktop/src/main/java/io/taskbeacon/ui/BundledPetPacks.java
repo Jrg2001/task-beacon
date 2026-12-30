@@ -9,15 +9,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Enumeration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /** Pet sprite packs bundled with TaskBeacon. The original CC0 licenses are included in resources. */
 final class BundledPetPacks {
-    /** Claude Code's default pet (orange, like Claude). */
+    /** Claude Code's default pet: the red Shiba Inu (orange, like Claude). The CC0 pack calls this set Akita. */
     static final String DEFAULT_ID = "Dog-2-Akita";
     /** Codex's default pet: black and white, so the two default pets are easy to tell apart. */
     static final String CODEX_DEFAULT_ID = "Dog-7-Sprite";
@@ -30,10 +33,23 @@ final class BundledPetPacks {
     /**
      * {@code label} is the English name; the menu shows {@code chineseLabel} first. {@code sizeFactor} scales
      * the pet's 100% size for breeds the artwork draws too big (tools/readme/make_readme_media.py mirrors it).
+     * A breed that comes in several coat colours has one pack per colour, all with the same labels; the menu
+     * groups them. {@code colour} is null for a breed with a single look.
      */
-    record Pack(String id, String label, String chineseLabel, String category, String idleFile, double sizeFactor) {
+    record Pack(String id, String label, String chineseLabel, String category, String idleFile, double sizeFactor,
+                Colour colour) {
+        Pack(String id, String label, String chineseLabel, String category, String idleFile, double sizeFactor) {
+            this(id, label, chineseLabel, category, idleFile, sizeFactor, null);
+        }
+
         Pack(String id, String label, String chineseLabel, String category, String idleFile) {
             this(id, label, chineseLabel, category, idleFile, 1.0);
+        }
+
+        /** Name of this exact pet, including its colour, in the menu's "Chinese / English" order. */
+        String fullName(String chinesePrefix, String englishPrefix) {
+            return colour == null ? chinesePrefix + chineseLabel + " / " + englishPrefix + label
+                    : chinesePrefix + colour.chineseLabel() + " / " + englishPrefix + colour.label() + " " + label;
         }
 
         String menuLabel() {
@@ -45,9 +61,29 @@ final class BundledPetPacks {
         }
     }
 
+    /** A coat colour; the Chinese name says the breed as well, as in common use. */
+    record Colour(String label, String chineseLabel) {
+        String menuLabel() {
+            return chineseLabel + " / " + label;
+        }
+    }
+
+    /** Packs grouped by breed, in menu order. */
+    static Map<String, List<Pack>> byBreed(List<Pack> packs) {
+        return packs.stream().collect(Collectors.groupingBy(Pack::menuLabel, LinkedHashMap::new, Collectors.toList()));
+    }
+
+    /** A Shiba Inu; the other colours are generated from the red set by tools/pets/make_shiba_colours.py. */
+    private static Pack shiba(String id, String colour, String chineseColour, String idleFile) {
+        return new Pack(id, "Shiba Inu", "\u67f4\u72ac", "dogs", idleFile, 1.0, new Colour(colour, chineseColour));
+    }
+
     static final List<Pack> DOGS = List.of(
             new Pack("Dog-1-Golden-Retriever", "Golden Retriever", "\u91d1\u6bdb", "dogs", "Golden-Retriever-idle.png"),
-            new Pack(DEFAULT_ID, "Akita", "\u79cb\u7530\u72ac", "dogs", "Akita-Idle.png"),
+            shiba(DEFAULT_ID, "Red", "\u8d64\u67f4", "Akita-Idle.png"),   // id kept for saved preferences
+            shiba("Dog-2-Akita-Black", "Black & Tan", "\u9ed1\u67f4", "Shiba-Black-Idle.png"),
+            shiba("Dog-2-Akita-White", "White", "\u767d\u67f4", "Shiba-White-Idle.png"),
+            shiba("Dog-2-Akita-Sesame", "Sesame", "\u80e1\u9ebb\u67f4", "Shiba-Sesame-Idle.png"),
             // Id kept for saved preferences; artwork is the CC0 Great Dane set recoloured as a Weimaraner.
             new Pack("Dog-3-Great-Dane", "Weimaraner", "\u9b4f\u739b\u72ac", "dogs", "Weimaraner-idle.png"),
             new Pack("Dog-4-Schnauzer", "Schnauzer", "\u96ea\u7eb3\u745e", "dogs", "Schnauzer-Idle.png",

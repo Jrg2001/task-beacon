@@ -79,7 +79,7 @@ def _crop_factor(pack_dir):
 
 def lineup():
     """Idle animations of every pet, dogs at their relative in-app size (see app_size_factor).
-    Two rows of seven: the other dogs, then the Akita (the default pet) leading the cats."""
+    Three centred rows: the other dogs, the Shiba Inu (the default pet) in its four colours, the cats."""
     dogs = [('Dog-1-Golden-Retriever', 'Golden-Retriever-idle'),
             ('Dog-3-Great-Dane', 'Weimaraner-idle'), ('Dog-4-Schnauzer', 'Schnauzer-Idle'),
             ('Dog-5-Saint-Bernard', 'Saint-Bernard-Idle'), ('Dog-6-Siberian-Husky', 'Siberian-Husky-Idle'),
@@ -98,7 +98,8 @@ def lineup():
 
     rows = [[dog(d, f) for d, f in dogs],
             [dog('Dog-2-Akita', 'Akita-Idle')]
-            + [scaled(frames(f'{PETS}/cats/{c}/{f}.png', 50), 1.0) for c, f in cats]]
+            + [dog(f'Dog-2-Akita-{n}', f'Shiba-{n}-Idle') for n in ('Black', 'White', 'Sesame')],
+            [scaled(frames(f'{PETS}/cats/{c}/{f}.png', 50), 1.0) for c, f in cats]]
     count = max(len(fs) for row in rows for fs in row)
     cell_w = max(fs[0].size[0] for row in rows for fs in row) + 6 * SCALE
     row_h = [max(fs[0].size[1] for fs in row) + 7 * SCALE for row in rows]
@@ -117,7 +118,7 @@ def lineup():
         tiles.append(sheet)
     # Bump the version in the name (and in README.md) whenever the lineup changes: browsers cache the
     # image by URL, so a changed file under the old name can keep showing the previous lineup.
-    save_gif(tiles, [200] * len(tiles), 'pets-lineup-v3.gif')
+    save_gif(tiles, [200] * len(tiles), 'pets-lineup-v4.gif')
 
 os.makedirs(OUT, exist_ok=True)
 akita_states()

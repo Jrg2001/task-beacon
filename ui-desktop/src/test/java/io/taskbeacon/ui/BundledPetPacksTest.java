@@ -15,9 +15,9 @@ class BundledPetPacksTest {
     @TempDir Path skins;
 
     @Test void allDogAndCatBreedsAreBundledAndExtractable() throws Exception {
-        assertEquals(8, BundledPetPacks.DOGS.size());
-        assertEquals(6, BundledPetPacks.CATS.size());
-        assertEquals("Akita", BundledPetPacks.find(BundledPetPacks.DEFAULT_ID).orElseThrow().label());
+        assertEquals(8, BundledPetPacks.byBreed(BundledPetPacks.DOGS).size());
+        assertEquals(6, BundledPetPacks.byBreed(BundledPetPacks.CATS).size());
+        assertEquals("Shiba Inu", BundledPetPacks.find(BundledPetPacks.DEFAULT_ID).orElseThrow().label());
         assertEquals("Border Collie", BundledPetPacks.find("Dog-7-Sprite").orElseThrow().label());
 
         for (BundledPetPacks.Pack pack : Stream.concat(
@@ -45,7 +45,18 @@ class BundledPetPacksTest {
 
     @Test void codexAndClaudeDefaultToDifferentPets() {
         assertEquals("Border Collie", BundledPetPacks.defaultFor("codex").label());
-        assertEquals("Akita", BundledPetPacks.defaultFor("claude").label());
+        assertEquals("Shiba Inu", BundledPetPacks.defaultFor("claude").label());
+    }
+
+    @Test void shibaComesInFourColoursAndKeepsTheOldIdForRed() {
+        var shibas = BundledPetPacks.byBreed(BundledPetPacks.DOGS).get("\u67f4\u72ac / Shiba Inu");
+        assertEquals(java.util.List.of("\u8d64\u67f4 / Red", "\u9ed1\u67f4 / Black & Tan", "\u767d\u67f4 / White", "\u80e1\u9ebb\u67f4 / Sesame"),
+                shibas.stream().map(pack -> pack.colour().menuLabel()).toList());
+        assertEquals("Dog-2-Akita", shibas.getFirst().id());
+        assertEquals("\u6062\u590d\u9ed8\u8ba4\u8d64\u67f4 / Reset to Default Red Shiba Inu",
+                BundledPetPacks.defaultFor("claude").fullName("\u6062\u590d\u9ed8\u8ba4", "Reset to Default "));
+        assertEquals("\u6062\u590d\u9ed8\u8ba4\u8fb9\u5883\u7267\u7f8a\u72ac / Reset to Default Border Collie",
+                BundledPetPacks.defaultFor("codex").fullName("\u6062\u590d\u9ed8\u8ba4", "Reset to Default "));
     }
 
     @Test void everyPackHasAChineseMenuName() {
@@ -54,7 +65,7 @@ class BundledPetPacksTest {
             assertFalse(pack.chineseLabel().isBlank(), pack.id());
             assertEquals(pack.chineseLabel() + " / " + pack.label(), pack.menuLabel());
         }
-        assertEquals("\u79cb\u7530\u72ac / Akita", BundledPetPacks.find(BundledPetPacks.DEFAULT_ID).orElseThrow().menuLabel());
+        assertEquals("\u67f4\u72ac / Shiba Inu", BundledPetPacks.find(BundledPetPacks.DEFAULT_ID).orElseThrow().menuLabel());
     }
 
     @Test void catLabelsMatchTheOriginalSpritesWithoutChangingSavedIds() {
