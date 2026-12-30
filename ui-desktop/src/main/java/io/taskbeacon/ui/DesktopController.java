@@ -84,7 +84,7 @@ public final class DesktopController implements AutoCloseable {
         subscription = registry.subscribe(state -> Platform.runLater(this::refresh));
         refreshTimer.setCycleCount(Timeline.INDEFINITE);
         refreshTimer.play();
-        stage.show();
+        QuietShow.show(stage);
         createSecondaryPetStage();
         tray = new TrayController(this::toggleCard, () -> Platform.runLater(this::showPanel),
                 () -> Platform.runLater(this::quit), this::switchRenderer);
@@ -107,7 +107,7 @@ public final class DesktopController implements AutoCloseable {
                 if (secondaryPetStage != null) {
                     if (currentRenderer == petRenderer && cardStage.isShowing()) {
                         restoreSecondaryPetPosition();
-                        secondaryPetStage.show();
+                        QuietShow.show(secondaryPetStage);
                     } else {
                         secondaryPetStage.hide();
                     }
@@ -138,7 +138,7 @@ public final class DesktopController implements AutoCloseable {
         installDragging(scene, secondaryPetStage, false, "window.pet.claude");
         secondaryPetStage.sizeToScene();
         restoreSecondaryPetPosition();
-        if (currentRenderer == petRenderer && cardStage.isShowing()) secondaryPetStage.show();
+        if (currentRenderer == petRenderer && cardStage.isShowing()) QuietShow.show(secondaryPetStage);
     }
 
     private void installDragging(Scene scene, Stage targetStage, boolean mainStage, String fixedPositionKey) {
@@ -318,8 +318,8 @@ public final class DesktopController implements AutoCloseable {
                 cardStage.hide();
                 if (secondaryPetStage != null) secondaryPetStage.hide();
             } else {
-                cardStage.show();
-                if (currentRenderer == petRenderer && secondaryPetStage != null) secondaryPetStage.show();
+                QuietShow.show(cardStage);
+                if (currentRenderer == petRenderer && secondaryPetStage != null) QuietShow.show(secondaryPetStage);
             }
         });
     }
