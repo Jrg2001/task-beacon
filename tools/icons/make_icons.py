@@ -1,4 +1,4 @@
-"""Builds TaskBeacon's icons from the bundled Akita sprite (the default pet).
+"""Builds TaskBeacon's icons from the bundled red Shiba Inu (Claude Code's default pet).
 
 Large sizes show the whole dog, small ones (tray, 16/24/32) a close-up of the head so it stays readable.
 Pixels are only ever scaled by whole numbers, on a rounded square in the README showcase blue.

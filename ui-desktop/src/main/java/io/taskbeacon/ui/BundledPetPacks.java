@@ -73,7 +73,7 @@ final class BundledPetPacks {
         return packs.stream().collect(Collectors.groupingBy(Pack::menuLabel, LinkedHashMap::new, Collectors.toList()));
     }
 
-    /** A Shiba Inu; the other colours are generated from the red set by tools/pets/make_shiba_colours.py. */
+    /** A Shiba Inu; tools/pets/make_shiba_colours.py paints all four colours from the originals in tools/pets/akita. */
     private static Pack shiba(String id, String colour, String chineseColour, String idleFile) {
         return new Pack(id, "Shiba Inu", "\u67f4\u72ac", "dogs", idleFile, 1.0, new Colour(colour, chineseColour));
     }

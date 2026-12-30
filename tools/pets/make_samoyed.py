@@ -5,10 +5,11 @@ shorter when the dog sits, judged per frame from how high the tail root is; lyin
 Akita's flat tail and resting head); cheek fur and a small bib round the face; and the ears, which would
 vanish on a white head, grow a pixel at the tip and get a pale pink inside. Everything is placed relative
 to the eye (or the nose when the eyes are closed) and the frame's bounds.
-Usage: python tools/pets/make_samoyed.py <Akita pack directory> <output directory>
+Usage: python tools/pets/make_samoyed.py tools/pets/akita <output directory>
 Output files are named Samoyed-*.png.
 """
 import glob, os, sys
+from pathlib import Path
 from PIL import Image, ImageDraw
 
 FRAME = 100
@@ -114,6 +115,10 @@ def animation_of(path):
 
 
 src_dir, dst_dir = sys.argv[1], sys.argv[2]
+# Older invocations use the bundled Akita path, which now holds the red Shiba.
+original = Path(__file__).resolve().parent / 'akita'
+if Path(src_dir).resolve() == original.parents[2] / 'ui-desktop/src/main/resources/pets/dogs/Dog-2-Akita':
+    src_dir = original
 os.makedirs(dst_dir, exist_ok=True)
 for path in sorted(glob.glob(os.path.join(src_dir, 'Akita-*.png'))):
     sheet = Image.open(path).convert('RGBA')

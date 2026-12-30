@@ -8,7 +8,7 @@ from PIL import Image
 PETS = 'ui-desktop/src/main/resources/pets'
 OUT = 'docs/images'
 SCALE = 4        # pet lineup
-STATE_SCALE = 4  # per-state Akita animations; 4 columns must fit GitHub's ~880px README width
+STATE_SCALE = 4  # per-state Shiba animations; 4 columns must fit GitHub's ~880px README width
 BG = (63, 90, 122, 255)          # readable on both light and dark GitHub themes
 
 def frames(path, size):
@@ -34,7 +34,7 @@ def save_gif(tiles, durations, name):
     tiles[0].save(os.path.join(OUT, name), save_all=True, append_images=tiles[1:],
                   duration=durations, loop=0, optimize=True, disposal=1)
 
-def akita_states():
+def shiba_states():
     d = f'{PETS}/dogs/Dog-2-Akita/Akita-'
     seqs = {
         # file: (frame ms, repeats)  -- timings mirror PetAnimationController.playbackFor
@@ -55,7 +55,7 @@ def akita_states():
             for _ in range(repeats):
                 for im in fs:
                     tiles.append(render(im, box, canvas, STATE_SCALE)); durations.append(ms)
-        save_gif(tiles, durations, f'akita-{state}.gif')
+        save_gif(tiles, durations, f'shiba-{state}.gif')
 
 # Mirrors BundledPetPacks.Pack#sizeFactor.
 PACK_SIZE_FACTORS = {'Dog-4-Schnauzer': 0.75, 'Dog-8-Samoyed': 1.2}
@@ -121,5 +121,5 @@ def lineup():
     save_gif(tiles, [200] * len(tiles), 'pets-lineup-v4.gif')
 
 os.makedirs(OUT, exist_ok=True)
-akita_states()
+shiba_states()
 lineup()
