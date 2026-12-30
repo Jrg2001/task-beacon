@@ -58,7 +58,7 @@ def shiba_states():
         save_gif(tiles, durations, f'shiba-{state}.gif')
 
 # Mirrors BundledPetPacks.Pack#sizeFactor.
-PACK_SIZE_FACTORS = {'Dog-4-Schnauzer': 0.75, 'Dog-8-Samoyed': 1.2}
+PACK_SIZE_FACTORS = {'Dog-8-Samoyed': 1.2}
 
 def app_size_factor(pack_dir):
     """Mirrors PetAnimationController.packPixelScale: sprites taller than the Akita's crop are shown smaller."""
@@ -79,12 +79,9 @@ def _crop_factor(pack_dir):
 
 def lineup():
     """Idle animations of every pet, dogs at their relative in-app size (see app_size_factor).
-    Three centred rows: the other dogs, the Shiba Inu (the default pet) in its four colours, the cats."""
-    dogs = [('Dog-1-Golden-Retriever', 'Golden-Retriever-idle'),
-            ('Dog-3-Great-Dane', 'Weimaraner-idle'), ('Dog-4-Schnauzer', 'Schnauzer-Idle'),
-            ('Dog-5-Saint-Bernard', 'Saint-Bernard-Idle'), ('Dog-6-Siberian-Husky', 'Siberian-Husky-Idle'),
-            ('Dog-7-Sprite', 'Border-Collie-Idle'), ('Dog-8-Samoyed', 'Samoyed-Idle')]
-    cats = [(f'Cat-{i}', f'Cat-{i}-Idle') for i in range(1, 7)]
+    Three rows of five in aligned columns: large dogs, the Shiba Inu in its four colours plus the orange cat
+    (close to them in size and colour), and the other cats."""
+    width, side, margin, gap = 880, 20, 26, 22   # 880px is about GitHub's README width, so pixels stay crisp
 
     def scaled(fs, factor):
         """Crops every frame to the animation's bounds and enlarges it with crisp pixels."""
@@ -96,29 +93,33 @@ def lineup():
     def dog(d, f):
         return scaled(frames(f'{PETS}/dogs/{d}/{f}.png', 100), app_size_factor(f'{PETS}/dogs/{d}'))
 
-    rows = [[dog(d, f) for d, f in dogs],
-            [dog('Dog-2-Akita', 'Akita-Idle')]
-            + [dog(f'Dog-2-Akita-{n}', f'Shiba-{n}-Idle') for n in ('Black', 'White', 'Sesame')],
-            [scaled(frames(f'{PETS}/cats/{c}/{f}.png', 50), 1.0) for c, f in cats]]
-    count = max(len(fs) for row in rows for fs in row)
-    cell_w = max(fs[0].size[0] for row in rows for fs in row) + 6 * SCALE
-    row_h = [max(fs[0].size[1] for fs in row) + 7 * SCALE for row in rows]
-    cols = max(len(row) for row in rows)
+    def shiba(colour):
+        return dog(f'Dog-2-Akita-{colour}', f'Shiba-{colour}-Idle')
+
+    def cat(i):
+        return scaled(frames(f'{PETS}/cats/Cat-{i}/Cat-{i}-Idle.png', 50), 1.0)
+
+    rows = [[dog('Dog-1-Golden-Retriever', 'Golden-Retriever-idle'), dog('Dog-5-Saint-Bernard', 'Saint-Bernard-Idle'),
+             dog('Dog-8-Samoyed', 'Samoyed-Idle'), dog('Dog-6-Siberian-Husky', 'Siberian-Husky-Idle'),
+             dog('Dog-7-Sprite', 'Border-Collie-Idle')],
+            [dog('Dog-2-Akita', 'Akita-Idle'), shiba('Black'), shiba('White'), shiba('Sesame'), cat(1)],
+            [cat(i) for i in range(2, 7)]]
+    row_h = [max(fs[0].size[1] for fs in row) for row in rows]
     tiles = []
-    for i in range(count):
-        sheet = Image.new('RGBA', (cols * cell_w, sum(row_h)), BG)
-        y = 0
+    for i in range(max(len(fs) for row in rows for fs in row)):
+        sheet = Image.new('RGBA', (width, 2 * margin + sum(row_h) + gap * (len(rows) - 1)), BG)
+        ground = margin
         for row, h in zip(rows, row_h):
-            offset = (cols - len(row)) * cell_w // 2
+            ground += h
+            cell = (width - 2 * side) / len(row)
             for c, fs in enumerate(row):
                 im = fs[i % len(fs)]
-                sheet.alpha_composite(im, (offset + c * cell_w + (cell_w - im.size[0]) // 2,
-                                           y + h - im.size[1] - 2 * SCALE))
-            y += h
+                sheet.alpha_composite(im, (round(side + cell * (c + 0.5) - im.size[0] / 2), ground - im.size[1]))
+            ground += gap
         tiles.append(sheet)
     # Bump the version in the name (and in README.md) whenever the lineup changes: browsers cache the
     # image by URL, so a changed file under the old name can keep showing the previous lineup.
-    save_gif(tiles, [200] * len(tiles), 'pets-lineup-v4.gif')
+    save_gif(tiles, [200] * len(tiles), 'pets-lineup-v5.gif')
 
 os.makedirs(OUT, exist_ok=True)
 shiba_states()

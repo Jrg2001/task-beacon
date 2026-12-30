@@ -15,7 +15,7 @@ class BundledPetPacksTest {
     @TempDir Path skins;
 
     @Test void allDogAndCatBreedsAreBundledAndExtractable() throws Exception {
-        assertEquals(8, BundledPetPacks.byBreed(BundledPetPacks.DOGS).size());
+        assertEquals(6, BundledPetPacks.byBreed(BundledPetPacks.DOGS).size());
         assertEquals(6, BundledPetPacks.byBreed(BundledPetPacks.CATS).size());
         assertEquals("Shiba Inu", BundledPetPacks.find(BundledPetPacks.DEFAULT_ID).orElseThrow().label());
         assertEquals("Border Collie", BundledPetPacks.find("Dog-7-Sprite").orElseThrow().label());

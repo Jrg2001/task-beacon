@@ -32,7 +32,7 @@ final class BundledPetPacks {
 
     /**
      * {@code label} is the English name; the menu shows {@code chineseLabel} first. {@code sizeFactor} scales
-     * the pet's 100% size for breeds the artwork draws too big (tools/readme/make_readme_media.py mirrors it).
+     * the pet's 100% size where the artwork is off for the breed (tools/readme/make_readme_media.py mirrors it).
      * A breed that comes in several coat colours has one pack per colour, all with the same labels; the menu
      * groups them. {@code colour} is null for a breed with a single look.
      */
@@ -84,10 +84,6 @@ final class BundledPetPacks {
             shiba("Dog-2-Akita-Black", "Black & Tan", "\u9ed1\u67f4", "Shiba-Black-Idle.png"),
             shiba("Dog-2-Akita-White", "White", "\u767d\u67f4", "Shiba-White-Idle.png"),
             shiba("Dog-2-Akita-Sesame", "Sesame", "\u80e1\u9ebb\u67f4", "Shiba-Sesame-Idle.png"),
-            // Id kept for saved preferences; artwork is the CC0 Great Dane set recoloured as a Weimaraner.
-            new Pack("Dog-3-Great-Dane", "Weimaraner", "\u9b4f\u739b\u72ac", "dogs", "Weimaraner-idle.png"),
-            new Pack("Dog-4-Schnauzer", "Schnauzer", "\u96ea\u7eb3\u745e", "dogs", "Schnauzer-Idle.png",
-                    0.75),   // a small breed; the artwork draws it taller than the Akita
             new Pack("Dog-5-Saint-Bernard", "Saint Bernard", "\u5723\u4f2f\u7eb3", "dogs", "Saint-Bernard-Idle.png"),
             new Pack("Dog-6-Siberian-Husky", "Siberian Husky", "\u54c8\u58eb\u5947", "dogs", "Siberian-Husky-Idle.png"),
             // Id kept for saved preferences; artwork is the CC0 Husky set recoloured to match the pack style.
